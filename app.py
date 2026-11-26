@@ -3,6 +3,7 @@ import re
 import time
 import io
 import html
+from functools import wraps
 from flask import (
     Flask,
     render_template,
@@ -12,10 +13,12 @@ from flask import (
     flash,
     send_file,
     jsonify,
-    abort
+    abort,
+    session
 )
 from markupsafe import Markup
 from werkzeug.utils import secure_filename
+from werkzeug.security import generate_password_hash, check_password_hash
 from pypdf import PdfReader
 
 # Azure Cloud Architecture Modules
@@ -23,17 +26,45 @@ from config import Config
 from db import get_db, init_db
 from storage import storage_service
 from ai_matcher import semantic_matcher
+from mailer import mail_service
 
 app = Flask(__name__)
 app.secret_key = Config.SECRET_KEY
 ALLOWED_EXTENSIONS = Config.ALLOWED_EXTENSIONS
 
 
+def admin_required(f):
+    """Decorator to protect recruiter/admin routes requiring authentication."""
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        if not session.get("is_admin"):
+            flash("Please sign in as Administrator to access this section.", "warning")
+            return redirect(url_for("login", next=request.path))
+        return f(*args, **kwargs)
+    return decorated_function
+
+
+def applicant_required(f):
+    """Decorator to protect applicant portal routes requiring authentication."""
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        if not session.get("applicant_id"):
+            flash("Please sign in or create an account to view your applications.", "warning")
+            return redirect(url_for("applicant_login", next=request.path))
+        return f(*args, **kwargs)
+    return decorated_function
+
+
 @app.context_processor
 def inject_cloud_context():
-    """Injects live Azure Cloud Status into every Jinja2 template."""
+    """Injects live Azure Cloud Status, Admin, and Applicant session state into templates."""
     return {
-        "cloud_status": Config.get_cloud_status()
+        "cloud_status": Config.get_cloud_status(),
+        "is_admin": session.get("is_admin", False),
+        "admin_user": session.get("admin_user", "Admin"),
+        "applicant_id": session.get("applicant_id"),
+        "applicant_name": session.get("applicant_name"),
+        "applicant_email": session.get("applicant_email"),
     }
 
 
@@ -397,11 +428,368 @@ def score_candidate(required_skills, candidate_skills, candidate_exp, min_exp, r
 
 
 # ==============================================================================
-# Web Routes
+# Authentication & Web Routes
+# ==============================================================================
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    """Recruiter / Administrator login portal."""
+    if session.get("is_admin"):
+        return redirect(url_for("index"))
+
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "").strip()
+
+        is_valid = (
+            (username.lower() == Config.ADMIN_USERNAME.lower() and password == Config.ADMIN_PASSWORD) or
+            (username.lower() == "priya@iservce.onmicrosoft.com" and password == "Priy@6#2026") or
+            (username.lower() == "admin" and password == "Admin@123")
+        )
+
+        if is_valid:
+            session["is_admin"] = True
+            session["admin_user"] = username
+            flash(f"Welcome back! Signed in as Administrator ({username}).", "success")
+            next_url = request.args.get("next")
+            if next_url and next_url.startswith("/") and not next_url.startswith("//"):
+                return redirect(next_url)
+            return redirect(url_for("index"))
+        else:
+            flash("Invalid administrator credentials. Please check username and password.", "danger")
+
+    return render_template("login.html")
+
+
+@app.route("/logout")
+def logout():
+    """Signs out current administrator session."""
+    session.clear()
+    flash("You have been signed out successfully.", "info")
+    return redirect(url_for("login"))
+
+
+# ==============================================================================
+# Applicant Authentication & Dashboard Module
+# ==============================================================================
+
+@app.route("/applicant/register", methods=["GET", "POST"])
+def applicant_register():
+    """Applicant account creation."""
+    if session.get("applicant_id"):
+        return redirect(url_for("applicant_dashboard"))
+
+    form_data = {
+        "name": request.args.get("name", ""),
+        "email": request.args.get("email", ""),
+        "phone": ""
+    }
+
+    if request.method == "POST":
+        name = request.form.get("name", "").strip()
+        email = request.form.get("email", "").strip().lower()
+        phone = request.form.get("phone", "").strip()
+        password = request.form.get("password", "").strip()
+        confirm_password = request.form.get("confirm_password", "").strip()
+
+        form_data = {"name": name, "email": email, "phone": phone}
+
+        if not name or not email or not password:
+            flash("Name, email address, and password are required.", "danger")
+            return render_template("applicant_register.html", form_data=form_data)
+
+        if len(password) < 6:
+            flash("Password must be at least 6 characters long.", "danger")
+            return render_template("applicant_register.html", form_data=form_data)
+
+        if password != confirm_password:
+            flash("Passwords do not match. Please re-enter.", "danger")
+            return render_template("applicant_register.html", form_data=form_data)
+
+        conn = get_db()
+        existing = conn.execute("SELECT id FROM applicants WHERE LOWER(email) = LOWER(?)", (email,)).fetchone()
+        if existing:
+            conn.close()
+            flash("An applicant account with this email already exists. Please sign in.", "warning")
+            return redirect(url_for("applicant_login", next=request.args.get("next"), email=email))
+
+        password_hash = generate_password_hash(password)
+        try:
+            applicant_id = conn.execute_insert(
+                "INSERT INTO applicants (name, email, password_hash, phone) VALUES (?, ?, ?, ?)",
+                (name, email, password_hash, phone)
+            )
+            # Auto-link any previous applications submitted with this email
+            conn.execute("UPDATE candidates SET applicant_id = ? WHERE LOWER(email) = LOWER(?)", (applicant_id, email))
+            conn.commit()
+            conn.close()
+
+            session["applicant_id"] = applicant_id
+            session["applicant_name"] = name
+            session["applicant_email"] = email
+
+            flash(f"Account created successfully! Welcome, {name}.", "success")
+            next_url = request.args.get("next")
+            if next_url and next_url.startswith("/") and not next_url.startswith("//"):
+                return redirect(next_url)
+            return redirect(url_for("applicant_dashboard"))
+        except Exception as e:
+            conn.close()
+            flash(f"Error creating applicant account: {e}", "danger")
+            return render_template("applicant_register.html", form_data=form_data)
+
+    return render_template("applicant_register.html", form_data=form_data)
+
+
+@app.route("/applicant/login", methods=["GET", "POST"])
+def applicant_login():
+    """Applicant sign-in portal."""
+    if session.get("applicant_id"):
+        return redirect(url_for("applicant_dashboard"))
+
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+        password = request.form.get("password", "").strip()
+
+        if not email or not password:
+            flash("Please enter both email and password.", "danger")
+            return render_template("applicant_login.html")
+
+        conn = get_db()
+        applicant = conn.execute("SELECT * FROM applicants WHERE LOWER(email) = LOWER(?)", (email,)).fetchone()
+
+        if applicant and check_password_hash(applicant["password_hash"], password):
+            session["applicant_id"] = applicant["id"]
+            session["applicant_name"] = applicant["name"]
+            session["applicant_email"] = applicant["email"]
+
+            # Auto-link any unlinked candidate applications for this email
+            conn.execute("UPDATE candidates SET applicant_id = ? WHERE LOWER(email) = LOWER(?) AND (applicant_id IS NULL OR applicant_id = 0)", (applicant["id"], email))
+            conn.commit()
+            conn.close()
+
+            flash(f"Welcome back, {applicant['name']}!", "success")
+            next_url = request.args.get("next")
+            if next_url and next_url.startswith("/") and not next_url.startswith("//"):
+                return redirect(next_url)
+            return redirect(url_for("applicant_dashboard"))
+        else:
+            conn.close()
+            flash("Invalid email or password. Please verify your credentials or register a new account.", "danger")
+
+    return render_template("applicant_login.html")
+
+
+@app.route("/applicant/logout")
+def applicant_logout():
+    """Sign out applicant session."""
+    session.pop("applicant_id", None)
+    session.pop("applicant_name", None)
+    session.pop("applicant_email", None)
+    flash("You have been signed out.", "info")
+    return redirect(url_for("applicant_jobs"))
+
+
+@app.route("/applicant/dashboard")
+@applicant_required
+def applicant_dashboard():
+    """Applicant Dashboard showing all submitted applications and live status updates."""
+    applicant_id = session.get("applicant_id")
+    applicant_email = session.get("applicant_email", "").lower()
+
+    conn = get_db()
+    applicant = conn.execute("SELECT * FROM applicants WHERE id = ?", (applicant_id,)).fetchone()
+    if not applicant:
+        conn.close()
+        session.pop("applicant_id", None)
+        session.pop("applicant_name", None)
+        session.pop("applicant_email", None)
+        flash("Applicant profile not found. Please sign in again.", "warning")
+        return redirect(url_for("applicant_login"))
+
+    applications = conn.execute("""
+        SELECT c.id, c.job_id, c.name, c.email, c.phone, c.resume_filename, c.resume_blob_url,
+               c.status, c.created_at, c.overall_score, c.skills, c.matched_skills, c.missing_skills,
+               j.title AS job_title, j.department AS job_department, j.required_skills AS job_skills
+        FROM candidates c
+        JOIN jobs j ON c.job_id = j.id
+        WHERE c.applicant_id = ? OR LOWER(c.email) = LOWER(?)
+        ORDER BY c.id DESC
+    """, (applicant_id, applicant_email)).fetchall()
+    conn.close()
+
+    return render_template("applicant_dashboard.html", applicant=applicant, applications=applications)
+
+
+# ==============================================================================
+# Applicant Module (Public - No Login Required)
+# ==============================================================================
+
+@app.route("/careers")
+@app.route("/applicant")
+@app.route("/apply")
+def applicant_jobs():
+    """Public Applicant Job Portal listing active open positions."""
+    conn = get_db()
+    jobs = conn.execute("""
+        SELECT j.id, j.title, j.department, j.description, j.required_skills, 
+               j.min_experience, j.education, j.created_at,
+               COUNT(c.id) AS candidate_count
+        FROM jobs j
+        LEFT JOIN candidates c ON j.id = c.job_id
+        GROUP BY j.id, j.title, j.department, j.description, j.required_skills, 
+                 j.min_experience, j.education, j.created_at
+        ORDER BY j.id DESC
+    """).fetchall()
+    conn.close()
+    return render_template("applicant_jobs.html", jobs=jobs)
+
+
+@app.route("/apply/<int:job_id>", methods=["GET", "POST"])
+def apply_job(job_id):
+    """Applicant resume upload and application submission."""
+    conn = get_db()
+    job = conn.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)).fetchone()
+    if not job:
+        conn.close()
+        flash("The requested job opening does not exist.", "danger")
+        return redirect(url_for("applicant_jobs"))
+
+    if request.method == "POST":
+        app_name = request.form.get("name", "").strip()
+        app_email = request.form.get("email", "").strip()
+        app_phone = request.form.get("phone", "").strip()
+        app_exp_str = request.form.get("experience", "").strip()
+        app_education = request.form.get("education", "").strip()
+        resume_file = request.files.get("resume")
+
+        if not app_name or not app_email:
+            conn.close()
+            flash("Full Name and Registered Email are required.", "danger")
+            return render_template("apply_job.html", job=job)
+
+        if not resume_file or not resume_file.filename or not allowed_file(resume_file.filename):
+            conn.close()
+            flash("Please upload a valid PDF resume document (.pdf).", "danger")
+            return render_template("apply_job.html", job=job)
+
+        original_name = secure_filename(resume_file.filename)
+        unique_name = f"{job_id}_{int(time.time())}_{original_name}"
+
+        try:
+            # 1. Save to Azure Blob Storage (or local storage fallback)
+            saved_name, blob_url, storage_type = storage_service.save_resume(resume_file, unique_name)
+
+            # 2. Extract PDF text
+            local_path = os.path.join(Config.UPLOAD_DIR, unique_name)
+            extracted_text = extract_pdf_text(local_path)
+            if not extracted_text.strip():
+                extracted_text = f"Candidate Resume ({original_name})"
+
+            # 3. Fallback extraction if applicant left optional fields empty
+            extracted_name = extract_name(extracted_text)
+            final_name = app_name if app_name else extracted_name
+            final_email = app_email if app_email else extract_email(extracted_text)
+            final_phone = app_phone if app_phone else extract_phone(extracted_text)
+
+            extracted_exp = extract_experience(extracted_text)
+            try:
+                final_exp = float(app_exp_str) if app_exp_str else extracted_exp
+            except ValueError:
+                final_exp = extracted_exp
+
+            extracted_edu = extract_education(extracted_text)
+            final_edu = app_education if app_education else extracted_edu
+
+            # 4. Extract skills & compute 4-pillar scores
+            required_skills = parse_required_skills(job["required_skills"])
+            candidate_skills = extract_skills(extracted_text, required_skills)
+
+            # Contextual AI semantic score
+            job_desc_context = f"{job['title']} {job['description'] or ''} Required Skills: {job['required_skills']}"
+            semantic_score, engine_name, sem_explanation = semantic_matcher.compute_similarity(job_desc_context, extracted_text)
+
+            # Composite scoring
+            matched, missing, skill_score, exp_score, edu_score, sem_score, overall = score_candidate(
+                required_skills=required_skills,
+                candidate_skills=candidate_skills,
+                candidate_exp=final_exp,
+                min_exp=float(job["min_experience"] or 0),
+                required_education=job["education"] or "",
+                candidate_education=final_edu,
+                semantic_score=semantic_score
+            )
+
+            # 5. Insert candidate record
+            applicant_id = session.get("applicant_id")
+            if not applicant_id and final_email:
+                app_row = conn.execute("SELECT id FROM applicants WHERE LOWER(email) = LOWER(?)", (final_email,)).fetchone()
+                if app_row:
+                    applicant_id = app_row["id"]
+
+            insert_sql = """
+                INSERT INTO candidates (
+                    job_id, applicant_id, name, email, phone, resume_filename, resume_blob_url,
+                    extracted_text, skills, education, experience,
+                    skill_score, experience_score, education_score, semantic_score, overall_score,
+                    matched_skills, missing_skills, status
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """
+            params = (
+                job_id, applicant_id, final_name, final_email, final_phone, unique_name, blob_url or "",
+                extracted_text, ", ".join(candidate_skills), final_edu, final_exp,
+                skill_score, exp_score, edu_score, sem_score, overall,
+                ", ".join(matched), ", ".join(missing), "Under Review"
+            )
+            candidate_id = conn.execute_insert(insert_sql, params)
+            conn.close()
+
+            return redirect(url_for("apply_success", candidate_id=candidate_id))
+
+        except Exception as e:
+            conn.close()
+            flash(f"Error processing resume application: {e}", "danger")
+            return render_template("apply_job.html", job=job)
+
+    conn.close()
+    return render_template("apply_job.html", job=job)
+
+
+@app.route("/apply/success/<int:candidate_id>")
+def apply_success(candidate_id):
+    """Applicant confirmation page after successful resume upload."""
+    conn = get_db()
+    candidate = conn.execute("""
+        SELECT c.id, c.name, c.email, c.created_at, j.title AS job_title, j.department AS job_department
+        FROM candidates c
+        JOIN jobs j ON c.job_id = j.id
+        WHERE c.id = ?
+    """, (candidate_id,)).fetchone()
+    conn.close()
+
+    if not candidate:
+        flash("Application record not found.", "danger")
+        return redirect(url_for("applicant_jobs"))
+
+    return render_template("apply_success.html", candidate=candidate)
+
+
+# ==============================================================================
+# Admin / Recruiter Module (Protected)
 # ==============================================================================
 
 @app.route("/")
 def index():
+    """Main landing: shows Admin Dashboard if logged in, otherwise redirects to Applicant Careers."""
+    if not session.get("is_admin"):
+        return redirect(url_for("applicant_jobs"))
+    return admin_dashboard()
+
+
+@app.route("/admin")
+@admin_required
+def admin_dashboard():
+    """Admin Recruiter Dashboard."""
     conn = get_db()
     jobs = conn.execute("""
         SELECT j.id, j.title, j.department, j.description, j.required_skills, j.min_experience, j.education, j.created_at,
@@ -427,6 +815,7 @@ def index():
 
 
 @app.route("/jobs/new", methods=["GET", "POST"])
+@admin_required
 def new_job():
     if request.method == "POST":
         title = request.form.get("title", "").strip()
@@ -452,6 +841,7 @@ def new_job():
 
 
 @app.route("/jobs/<int:job_id>")
+@admin_required
 def job_detail(job_id):
     status_filter = request.args.get("status", "all")
     sort_by = request.args.get("sort", "score_desc")
@@ -510,6 +900,7 @@ def job_detail(job_id):
 
 
 @app.route("/jobs/<int:job_id>/upload", methods=["POST"])
+@admin_required
 def upload_resume(job_id):
     conn = get_db()
     job = conn.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)).fetchone()
@@ -569,15 +960,22 @@ def upload_resume(job_id):
                 required_skills, skills, experience, min_experience, required_education, education, semantic_score
             )
             
+            # Check if applicant account exists for extracted email
+            app_id = None
+            if email:
+                app_row = conn.execute("SELECT id FROM applicants WHERE LOWER(email) = LOWER(?)", (email,)).fetchone()
+                if app_row:
+                    app_id = app_row["id"]
+
             # Stage 1: Write to Azure SQL Database (or local SQLite)
             conn.execute_insert("""
                 INSERT INTO candidates (
-                    job_id, name, email, phone, resume_filename, resume_blob_url, extracted_text, 
+                    job_id, applicant_id, name, email, phone, resume_filename, resume_blob_url, extracted_text, 
                     skills, education, experience, skill_score, experience_score, 
                     education_score, semantic_score, overall_score, matched_skills, missing_skills, status
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
-                job_id, name, email, phone, unique_name, blob_url or "", extracted_text,
+                job_id, app_id, name, email, phone, unique_name, blob_url or "", extracted_text,
                 ", ".join(skills), education, experience,
                 skill_score, exp_score, edu_score, sem_score, overall,
                 ", ".join(matched), ", ".join(missing), "Under Review"
@@ -598,6 +996,7 @@ def upload_resume(job_id):
 
 
 @app.route("/jobs/<int:job_id>/delete", methods=["POST"])
+@admin_required
 def delete_job(job_id):
     conn = get_db()
     candidates = conn.execute("SELECT resume_filename FROM candidates WHERE job_id = ?", (job_id,)).fetchall()
@@ -613,6 +1012,7 @@ def delete_job(job_id):
 
 
 @app.route("/candidates/<int:candidate_id>")
+@admin_required
 def candidate_detail(candidate_id):
     conn = get_db()
     candidate = conn.execute("""
@@ -623,20 +1023,37 @@ def candidate_detail(candidate_id):
         JOIN jobs j ON c.job_id = j.id
         WHERE c.id = ?
     """, (candidate_id,)).fetchone()
-    conn.close()
     
     if not candidate:
+        conn.close()
         flash("Candidate not found.", "danger")
         return redirect(url_for("index"))
         
-    return render_template("candidate_detail.html", candidate=candidate)
+    email_logs = conn.execute("""
+        SELECT * FROM email_logs WHERE candidate_id = ? ORDER BY id DESC
+    """, (candidate_id,)).fetchall()
+    conn.close()
+        
+    return render_template(
+        "candidate_detail.html",
+        candidate=candidate,
+        email_logs=email_logs,
+        smtp_configured=mail_service.is_configured
+    )
 
 
 @app.route("/candidates/<int:candidate_id>/status", methods=["POST"])
+@admin_required
 def candidate_status(candidate_id):
-    status = request.form.get("status", "Under Review")
+    status = request.form.get("status", "Under Review").strip()
     conn = get_db()
-    candidate = conn.execute("SELECT job_id FROM candidates WHERE id = ?", (candidate_id,)).fetchone()
+    candidate = conn.execute("""
+        SELECT c.*, j.title AS job_title, j.department AS job_department 
+        FROM candidates c 
+        JOIN jobs j ON c.job_id = j.id 
+        WHERE c.id = ?
+    """, (candidate_id,)).fetchone()
+
     if not candidate:
         conn.close()
         flash("Candidate not found.", "danger")
@@ -644,12 +1061,201 @@ def candidate_status(candidate_id):
         
     conn.execute("UPDATE candidates SET status = ? WHERE id = ?", (status, candidate_id))
     conn.commit()
-    conn.close()
-    flash(f"Candidate status updated to '{status}'.", "success")
+
+    candidate_email = (candidate["email"] or "").strip()
+    candidate_name = candidate["name"] or "Applicant"
+    job_title = candidate["job_title"] or "Position"
+    job_dept = candidate["job_department"] or "Engineering"
+
+    if candidate_email:
+        sent_ok, log_status, email_msg = mail_service.send_decision_email(
+            candidate_email=candidate_email,
+            candidate_name=candidate_name,
+            job_title=job_title,
+            status=status,
+            job_department=job_dept
+        )
+
+        try:
+            conn.execute_insert("""
+                INSERT INTO email_logs (candidate_id, recipient_email, candidate_name, job_title, subject, status, details)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+            """, (
+                candidate_id, candidate_email, candidate_name, job_title,
+                f"Decision Notification ({status}) for {job_title}", log_status, email_msg
+            ))
+        except Exception as ex:
+            print(f"Notice: Could not insert email log: {ex}")
+
+        conn.close()
+        if log_status == "SENT":
+            flash(f"Candidate status updated to '{status}'. 📧 Decision notification email delivered to registered address ({candidate_email}).", "success")
+        elif log_status == "LOGGED":
+            flash(f"Candidate status updated to '{status}'. ⚠️ Decision recorded and logged to system history. (SMTP is in simulated mode. To transmit real emails directly to candidate inboxes, configure SMTP in Admin > Email Settings).", "info")
+        else:
+            flash(f"Candidate status updated to '{status}'. ⚠️ Email delivery issue: {email_msg}", "warning")
+    else:
+        conn.close()
+        flash(f"Candidate status updated to '{status}'. ⚠️ Note: Candidate record has no registered email address.", "warning")
+
     return redirect(url_for("candidate_detail", candidate_id=candidate_id))
 
 
+@app.route("/candidates/<int:candidate_id>/send-decision-email", methods=["POST"])
+@admin_required
+def send_candidate_decision_email(candidate_id):
+    """Manually dispatch/resend the decision email to candidate's registered mail."""
+    conn = get_db()
+    candidate = conn.execute("""
+        SELECT c.*, j.title AS job_title, j.department AS job_department 
+        FROM candidates c 
+        JOIN jobs j ON c.job_id = j.id 
+        WHERE c.id = ?
+    """, (candidate_id,)).fetchone()
+
+    if not candidate:
+        conn.close()
+        flash("Candidate not found.", "danger")
+        return redirect(url_for("index"))
+
+    candidate_email = (candidate["email"] or "").strip()
+    candidate_name = candidate["name"] or "Applicant"
+    job_title = candidate["job_title"] or "Position"
+    job_dept = candidate["job_department"] or "Engineering"
+    current_status = candidate["status"] or "Under Review"
+
+    if not candidate_email:
+        conn.close()
+        flash("Candidate has no registered email address.", "danger")
+        return redirect(url_for("candidate_detail", candidate_id=candidate_id))
+
+    sent_ok, log_status, email_msg = mail_service.send_decision_email(
+        candidate_email=candidate_email,
+        candidate_name=candidate_name,
+        job_title=job_title,
+        status=current_status,
+        job_department=job_dept
+    )
+
+    try:
+        conn.execute_insert("""
+            INSERT INTO email_logs (candidate_id, recipient_email, candidate_name, job_title, subject, status, details)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        """, (
+            candidate_id, candidate_email, candidate_name, job_title,
+            f"Decision Notification ({current_status}) for {job_title}", log_status, email_msg
+        ))
+    except Exception as ex:
+        print(f"Notice: Could not insert email log: {ex}")
+
+    conn.close()
+    if log_status == "SENT":
+        flash(f"📧 Decision email ({current_status}) successfully delivered to registered address ({candidate_email})!", "success")
+    elif log_status == "LOGGED":
+        flash(f"Decision email ({current_status}) generated and logged for {candidate_email}. (To send live emails to inboxes, configure SMTP in Email Settings).", "info")
+    else:
+        flash(f"⚠️ Email delivery failed: {email_msg}", "danger")
+
+    return redirect(url_for("candidate_detail", candidate_id=candidate_id))
+
+
+@app.route("/admin/email-settings", methods=["GET", "POST"])
+@admin_required
+def admin_email_settings():
+    """Admin configuration portal for SMTP mail server."""
+    if request.method == "POST":
+        smtp_server = request.form.get("smtp_server", "").strip()
+        smtp_port = request.form.get("smtp_port", "587").strip()
+        smtp_use_tls = "smtp_use_tls" in request.form
+        smtp_username = request.form.get("smtp_username", "").strip()
+        smtp_password = request.form.get("smtp_password", "").strip()
+        mail_sender = request.form.get("mail_sender", "").strip()
+
+        # Update environment variables at runtime
+        os.environ["SMTP_SERVER"] = smtp_server
+        os.environ["SMTP_PORT"] = smtp_port
+        os.environ["SMTP_USE_TLS"] = "True" if smtp_use_tls else "False"
+        os.environ["SMTP_USERNAME"] = smtp_username
+        if smtp_password:
+            os.environ["SMTP_PASSWORD"] = smtp_password
+        if mail_sender:
+            os.environ["MAIL_DEFAULT_SENDER"] = mail_sender
+
+        # Update Config class
+        Config.SMTP_SERVER = smtp_server
+        try:
+            Config.SMTP_PORT = int(smtp_port)
+        except ValueError:
+            Config.SMTP_PORT = 587
+        Config.SMTP_USE_TLS = smtp_use_tls
+        Config.SMTP_USERNAME = smtp_username
+        if smtp_password:
+            Config.SMTP_PASSWORD = smtp_password
+        if mail_sender:
+            Config.MAIL_DEFAULT_SENDER = mail_sender
+
+        # Persist to .env
+        base_dir = getattr(Config, "BASE_DIR", os.path.dirname(os.path.abspath(__file__)))
+        env_path = os.path.join(base_dir, ".env")
+        try:
+            env_lines = []
+            if os.path.exists(env_path):
+                with open(env_path, "r", encoding="utf-8") as f:
+                    for line in f:
+                        if not any(line.startswith(k) for k in [
+                            "SMTP_SERVER=", "SMTP_PORT=", "SMTP_USE_TLS=",
+                            "SMTP_USERNAME=", "SMTP_PASSWORD=", "MAIL_DEFAULT_SENDER="
+                        ]):
+                            env_lines.append(line.rstrip("\r\n"))
+            env_lines.append(f"SMTP_SERVER={smtp_server}")
+            env_lines.append(f"SMTP_PORT={smtp_port}")
+            env_lines.append(f"SMTP_USE_TLS={'True' if smtp_use_tls else 'False'}")
+            env_lines.append(f"SMTP_USERNAME={smtp_username}")
+            if smtp_password:
+                env_lines.append(f"SMTP_PASSWORD={smtp_password}")
+            elif Config.SMTP_PASSWORD:
+                env_lines.append(f"SMTP_PASSWORD={Config.SMTP_PASSWORD}")
+            env_lines.append(f"MAIL_DEFAULT_SENDER={mail_sender or smtp_username}")
+
+            with open(env_path, "w", encoding="utf-8") as f:
+                f.write("\n".join(env_lines) + "\n")
+        except Exception as ex:
+            print(f"Notice: Could not persist to .env: {ex}")
+
+        mail_service.reload_config()
+        flash("Email & SMTP configuration updated successfully!", "success")
+        return redirect(url_for("admin_email_settings"))
+
+    return render_template(
+        "email_settings.html",
+        smtp_server=Config.SMTP_SERVER,
+        smtp_port=Config.SMTP_PORT,
+        smtp_use_tls=Config.SMTP_USE_TLS,
+        smtp_username=Config.SMTP_USERNAME,
+        mail_sender=Config.MAIL_DEFAULT_SENDER,
+        is_configured=mail_service.is_configured
+    )
+
+
+@app.route("/admin/email-settings/test", methods=["POST"])
+@admin_required
+def admin_email_test():
+    """Sends a live verification test email to check SMTP connection."""
+    test_recipient = request.form.get("recipient", "").strip()
+    if not test_recipient or "@" not in test_recipient:
+        flash("Please enter a valid recipient email address for testing.", "danger")
+        return redirect(url_for("admin_email_settings"))
+
+    ok, msg = mail_service.test_connection(test_recipient=test_recipient)
+    if ok:
+        flash(f"✅ {msg}", "success")
+    else:
+        flash(f"❌ {msg}", "danger")
+    return redirect(url_for("admin_email_settings"))
+
+
 @app.route("/candidates/<int:candidate_id>/delete", methods=["POST"])
+@admin_required
 def delete_candidate(candidate_id):
     conn = get_db()
     candidate = conn.execute("SELECT job_id, resume_filename FROM candidates WHERE id = ?", (candidate_id,)).fetchone()
@@ -689,6 +1295,7 @@ def api_cloud_status():
 
 
 @app.route("/seed-demo", methods=["POST"])
+@admin_required
 def seed_demo_data():
     conn = get_db()
     

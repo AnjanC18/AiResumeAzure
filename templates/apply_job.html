@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% block title %}Apply for {{ job.title }}{% endblock %}
+
+{% block content %}
+<!-- Breadcrumb -->
+<nav aria-label="breadcrumb" class="mb-3">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{{ url_for('applicant_jobs') }}" class="text-decoration-none">Careers</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Apply: {{ job.title }}</li>
+  </ol>
+</nav>
+
+<div class="row g-4 justify-content-center mb-5">
+  <!-- Left Column: Job Info Card -->
+  <div class="col-lg-5 col-xl-4">
+    <div class="card p-4 rounded-4 shadow-sm border mb-4 sticky-top" style="top: 100px;">
+      <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1.5 small fw-semibold w-fit mb-2">
+        {{ job.department }}
+      </span>
+      <h1 class="h4 fw-bold text-dark mb-2">{{ job.title }}</h1>
+      <p class="text-muted small mb-3">
+        {{ job.description or 'Join our forward-thinking team. We are looking for talented professionals with passion and hands-on technical skills.' }}
+      </p>
+
+      <div class="bg-light p-3 rounded-3 mb-3 border small">
+        <div class="fw-semibold text-dark mb-1.5">Required Skills:</div>
+        <div class="d-flex flex-wrap gap-1">
+          {% for skill in job.required_skills.split(',') %}
+            <span class="badge bg-white text-primary border small py-1 px-2">{{ skill.strip() }}</span>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="d-flex flex-column gap-2 text-muted small border-top pt-3">
+        <div><i class="bi bi-clock-history text-primary me-2"></i> Experience: <strong>{{ job.min_experience }}+ Years</strong></div>
+        <div><i class="bi bi-mortarboard text-primary me-2"></i> Education: <strong>{{ job.education or 'Degree Preferred' }}</strong></div>
+        <div><i class="bi bi-shield-check text-success me-2"></i> Screening: <strong>Instant AI Match Evaluation</strong></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Column: Application Form -->
+  <div class="col-lg-7 col-xl-6">
+    <div class="card p-4 p-md-5 rounded-4 shadow-sm border">
+      <div class="mb-4">
+        {% if applicant_id %}
+          <div class="alert alert-info border-0 rounded-3 p-2.5 small d-flex align-items-center justify-content-between mb-3">
+            <div><i class="bi bi-person-check-fill text-info me-1"></i> Applying as <strong>{{ applicant_name }}</strong> ({{ applicant_email }})</div>
+            <a href="{{ url_for('applicant_dashboard') }}" class="fw-semibold text-decoration-none">My Applications</a>
+          </div>
+        {% else %}
+          <div class="alert alert-light border rounded-3 p-2.5 small d-flex align-items-center justify-content-between mb-3">
+            <span class="text-muted"><i class="bi bi-info-circle text-primary me-1"></i> Already have an applicant account?</span>
+            <a href="{{ url_for('applicant_login', next=request.path) }}" class="fw-semibold text-primary text-decoration-none">Sign in to auto-fill</a>
+          </div>
+        {% endif %}
+        <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-1 rounded-pill small fw-semibold mb-2">
+          Step 1 of 1: Easy Apply
+        </span>
+        <h2 class="h4 fw-bold text-dark mb-1">Submit Your Application</h2>
+        <p class="text-muted small mb-0">
+          Enter your details and upload your PDF resume. If shortlisted, you will be notified at your registered email address.
+        </p>
+      </div>
+
+      <form method="post" enctype="multipart/form-data" action="{{ url_for('apply_job', job_id=job.id) }}">
+        <!-- Candidate Name -->
+        <div class="mb-3">
+          <label class="form-label small fw-semibold text-dark">
+            Full Name <span class="text-danger">*</span>
+          </label>
+          <div class="input-group">
+            <span class="input-group-text bg-light text-muted border-end-0"><i class="bi bi-person"></i></span>
+            <input type="text" name="name" class="form-control border-start-0" placeholder="e.g. Priya Sharma" required value="{{ applicant_name or '' }}">
+          </div>
+        </div>
+
+        <!-- Registered Email (Crucial for shortlist notification) -->
+        <div class="mb-3">
+          <label class="form-label small fw-semibold text-dark">
+            Registered Email Address <span class="text-danger">*</span>
+          </label>
+          <div class="input-group">
+            <span class="input-group-text bg-light text-muted border-end-0"><i class="bi bi-envelope"></i></span>
+            <input type="email" name="email" class="form-control border-start-0" placeholder="e.g. priya.sharma@example.com" required value="{{ applicant_email or '' }}">
+          </div>
+          <div class="form-text text-muted small">
+            <i class="bi bi-info-circle text-primary me-1"></i> Your shortlist notification and interview schedule will be sent here.
+          </div>
+        </div>
+
+        <!-- Phone Number -->
+        <div class="mb-3">
+          <label class="form-label small fw-semibold text-dark">Phone Number</label>
+          <div class="input-group">
+            <span class="input-group-text bg-light text-muted border-end-0"><i class="bi bi-telephone"></i></span>
+            <input type="tel" name="phone" class="form-control border-start-0" placeholder="e.g. +91 9876543210">
+          </div>
+        </div>
+
+        <div class="row g-3 mb-3">
+          <!-- Total Experience -->
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold text-dark">Total Experience (Years)</label>
+            <div class="input-group">
+              <span class="input-group-text bg-light text-muted border-end-0"><i class="bi bi-briefcase"></i></span>
+              <input type="number" step="0.5" min="0" max="40" name="experience" class="form-control border-start-0" placeholder="e.g. 2.5">
+            </div>
+          </div>
+
+          <!-- Highest Education -->
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold text-dark">Highest Education</label>
+            <select name="education" class="form-select">
+              <option value="">Select qualification...</option>
+              <option value="B.Tech">B.Tech / B.E.</option>
+              <option value="M.Tech">M.Tech / M.E.</option>
+              <option value="MCA">MCA (Master of Computer Apps)</option>
+              <option value="BCA">BCA (Bachelor of Computer Apps)</option>
+              <option value="M.Sc">M.Sc / M.S.</option>
+              <option value="B.Sc">B.Sc / B.S.</option>
+              <option value="MBA">MBA</option>
+              <option value="Ph.D">Ph.D</option>
+              <option value="Diploma">Diploma</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Resume File Upload -->
+        <div class="mb-4">
+          <label class="form-label small fw-semibold text-dark">
+            Upload Resume (PDF Only) <span class="text-danger">*</span>
+          </label>
+          <div class="border rounded-3 p-3 bg-light text-center">
+            <i class="bi bi-cloud-arrow-up display-6 text-primary mb-2 d-block"></i>
+            <input type="file" name="resume" class="form-control" accept=".pdf" required>
+            <div class="small text-muted mt-2">
+              Supports `.pdf` resumes up to 15MB. Stored securely in Azure Blob Storage.
+            </div>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary w-100 py-2.5 d-flex align-items-center justify-content-center gap-2 shadow-sm fs-6">
+          <i class="bi bi-send-fill"></i> Submit Application & Run AI Screening
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -282,7 +282,7 @@
   <!-- Navbar -->
   <nav class="navbar navbar-expand-lg navbar-custom sticky-top">
     <div class="container">
-      <a class="navbar-brand" href="{{ url_for('index') }}">
+      <a class="navbar-brand" href="{{ url_for('index' if is_admin else 'applicant_jobs') }}">
         <div class="brand-logo-icon">
           <i class="bi bi-microsoft"></i>
         </div>
@@ -295,22 +295,82 @@
       
       <div class="collapse navbar-collapse" id="navContent">
         <ul class="navbar-nav me-auto ms-lg-4 mb-2 mb-lg-0">
-          <li class="nav-item">
-            <a class="nav-link text-white-50 px-3 fw-medium hover-white" href="{{ url_for('index') }}">
-              <i class="bi bi-grid-1x2 me-1"></i> Dashboard
-            </a>
-          </li>
+          {% if is_admin %}
+            <li class="nav-item">
+              <a class="nav-link text-white-50 px-3 fw-medium hover-white" href="{{ url_for('index') }}">
+                <i class="bi bi-grid-1x2 me-1"></i> Admin Dashboard
+              </a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link text-white-50 px-3 fw-medium hover-white" href="{{ url_for('applicant_jobs') }}" target="_blank">
+                <i class="bi bi-briefcase me-1"></i> Applicant Portal <i class="bi bi-box-arrow-up-right small ms-0.5"></i>
+              </a>
+            </li>
+          {% elif applicant_id %}
+            <li class="nav-item">
+              <a class="nav-link text-white px-3 fw-semibold hover-white" href="{{ url_for('applicant_jobs') }}">
+                <i class="bi bi-briefcase me-1"></i> Career Openings
+              </a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link text-info px-3 fw-semibold hover-white" href="{{ url_for('applicant_dashboard') }}">
+                <i class="bi bi-clipboard-check me-1"></i> My Applications
+              </a>
+            </li>
+          {% else %}
+            <li class="nav-item">
+              <a class="nav-link text-white px-3 fw-semibold hover-white" href="{{ url_for('applicant_jobs') }}">
+                <i class="bi bi-briefcase me-1"></i> Career Openings
+              </a>
+            </li>
+          {% endif %}
         </ul>
         
         <div class="d-flex align-items-center gap-2">
-          <form method="post" action="{{ url_for('seed_demo_data') }}" class="d-inline">
-            <button class="btn btn-sm btn-outline-light nav-btn d-flex align-items-center gap-1" title="Populate with sample job openings and candidate resumes">
-              <i class="bi bi-lightning-charge-fill text-warning"></i> Load Demo Data
-            </button>
-          </form>
-          <a class="btn btn-primary nav-btn d-flex align-items-center gap-1 shadow-sm" href="{{ url_for('new_job') }}">
-            <i class="bi bi-plus-lg"></i> Post New Job
-          </a>
+          {% if is_admin %}
+            <form method="post" action="{{ url_for('seed_demo_data') }}" class="d-inline">
+              <button class="btn btn-sm btn-outline-light nav-btn d-flex align-items-center gap-1" title="Populate with sample job openings and candidate resumes">
+                <i class="bi bi-lightning-charge-fill text-warning"></i> Demo Data
+              </button>
+            </form>
+            <a class="btn btn-sm btn-primary nav-btn d-flex align-items-center gap-1 shadow-sm" href="{{ url_for('new_job') }}">
+              <i class="bi bi-plus-lg"></i> Post Job
+            </a>
+            <div class="dropdown ms-2">
+              <button class="btn btn-sm btn-outline-secondary text-white dropdown-toggle d-flex align-items-center gap-1.5" type="button" data-bs-toggle="dropdown">
+                <i class="bi bi-person-circle text-info"></i> {{ admin_user }}
+              </button>
+              <ul class="dropdown-menu dropdown-menu-end shadow border-0">
+                <li><h6 class="dropdown-header">Signed in as Administrator</h6></li>
+                <li><a class="dropdown-item" href="{{ url_for('admin_email_settings') }}"><i class="bi bi-envelope-gear me-1 text-primary"></i> Email & SMTP Settings</a></li>
+                <li><hr class="dropdown-divider"></li>
+                <li><a class="dropdown-item text-danger" href="{{ url_for('logout') }}"><i class="bi bi-box-arrow-right me-1"></i> Logout</a></li>
+              </ul>
+            </div>
+          {% elif applicant_id %}
+            <a class="btn btn-sm btn-info text-dark fw-semibold nav-btn d-flex align-items-center gap-1" href="{{ url_for('applicant_dashboard') }}">
+              <i class="bi bi-clipboard-check"></i> My Applications
+            </a>
+            <div class="dropdown ms-1">
+              <button class="btn btn-sm btn-outline-light text-white dropdown-toggle d-flex align-items-center gap-1.5" type="button" data-bs-toggle="dropdown">
+                <i class="bi bi-person-check-fill text-success"></i> {{ applicant_name or 'Applicant' }}
+              </button>
+              <ul class="dropdown-menu dropdown-menu-end shadow border-0">
+                <li><h6 class="dropdown-header">{{ applicant_email }}</h6></li>
+                <li><a class="dropdown-item" href="{{ url_for('applicant_dashboard') }}"><i class="bi bi-clipboard-check me-1"></i> My Applications</a></li>
+                <li><a class="dropdown-item" href="{{ url_for('applicant_jobs') }}"><i class="bi bi-briefcase me-1"></i> Browse Jobs</a></li>
+                <li><hr class="dropdown-divider"></li>
+                <li><a class="dropdown-item text-danger" href="{{ url_for('applicant_logout') }}"><i class="bi bi-box-arrow-right me-1"></i> Sign Out</a></li>
+              </ul>
+            </div>
+          {% else %}
+            <a class="btn btn-sm btn-outline-light nav-btn d-flex align-items-center gap-1" href="{{ url_for('applicant_login') }}">
+              <i class="bi bi-person-check"></i> Applicant Sign In
+            </a>
+            <a class="btn btn-sm btn-outline-secondary text-white-50 nav-btn d-flex align-items-center gap-1" href="{{ url_for('login') }}">
+              <i class="bi bi-shield-lock"></i> Admin
+            </a>
+          {% endif %}
         </div>
       </div>
     </div>

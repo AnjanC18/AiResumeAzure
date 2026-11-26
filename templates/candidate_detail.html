@@ -6,7 +6,8 @@
 <nav aria-label="breadcrumb" class="mb-3">
   <ol class="breadcrumb">
     <li class="breadcrumb-item"><a href="{{ url_for('index') }}" class="text-decoration-none">Dashboard</a></li>
-    <li class="breadcrumb-item"><a href="{{ url_for('job_detail', job_id=candidate.job_id) }}" class="text-decoration-none">{{ candidate.job_title }}</a></li>
+    <li class="breadcrumb-item"><a href="{{ url_for('job_detail', job_id=candidate.job_id) }}"
+        class="text-decoration-none">{{ candidate.job_title }}</a></li>
     <li class="breadcrumb-item active" aria-current="page">{{ candidate.name }}</li>
   </ol>
 </nav>
@@ -16,7 +17,8 @@
   <div class="d-flex flex-column flex-lg-row justify-content-between align-items-start align-items-lg-center gap-4">
     <div>
       <div class="d-flex align-items-center gap-2 mb-1">
-        <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1 small fw-semibold">
+        <span
+          class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1 small fw-semibold">
           Applied for: {{ candidate.job_title }}
         </span>
         <span class="status-badge status-{{ candidate.status.replace(' ', '') }}">
@@ -28,10 +30,12 @@
 
       <div class="d-flex flex-wrap gap-3 text-muted small">
         {% if candidate.email %}
-          <div><i class="bi bi-envelope text-primary me-1"></i> <a href="mailto:{{ candidate.email }}" class="text-decoration-none text-muted">{{ candidate.email }}</a></div>
+        <div><i class="bi bi-envelope text-primary me-1"></i> <a href="mailto:{{ candidate.email }}"
+            class="text-decoration-none text-muted">{{ candidate.email }}</a></div>
         {% endif %}
         {% if candidate.phone %}
-          <div><i class="bi bi-telephone text-primary me-1"></i> <a href="tel:{{ candidate.phone }}" class="text-decoration-none text-muted">{{ candidate.phone }}</a></div>
+        <div><i class="bi bi-telephone text-primary me-1"></i> <a href="tel:{{ candidate.phone }}"
+            class="text-decoration-none text-muted">{{ candidate.phone }}</a></div>
         {% endif %}
         <div><i class="bi bi-calendar3 text-primary me-1"></i> Screened on {{ candidate.created_at }}</div>
       </div>
@@ -45,17 +49,20 @@
       </div>
       <div>
         {% if candidate.overall_score >= 75 %}
-          <div class="badge-score score-high fs-3 fw-bold p-3 rounded-3" style="background:#dcfce7; color:#166534; border:2px solid #86efac;">
-            {{ candidate.overall_score }}%
-          </div>
+        <div class="badge-score score-high fs-3 fw-bold p-3 rounded-3"
+          style="background:#dcfce7; color:#166534; border:2px solid #86efac;">
+          {{ candidate.overall_score }}%
+        </div>
         {% elif candidate.overall_score >= 50 %}
-          <div class="badge-score score-med fs-3 fw-bold p-3 rounded-3" style="background:#fef3c7; color:#92400e; border:2px solid #fcd34d;">
-            {{ candidate.overall_score }}%
-          </div>
+        <div class="badge-score score-med fs-3 fw-bold p-3 rounded-3"
+          style="background:#fef3c7; color:#92400e; border:2px solid #fcd34d;">
+          {{ candidate.overall_score }}%
+        </div>
         {% else %}
-          <div class="badge-score score-low fs-3 fw-bold p-3 rounded-3" style="background:#fee2e2; color:#991b1b; border:2px solid #fca5a5;">
-            {{ candidate.overall_score }}%
-          </div>
+        <div class="badge-score score-low fs-3 fw-bold p-3 rounded-3"
+          style="background:#fee2e2; color:#991b1b; border:2px solid #fca5a5;">
+          {{ candidate.overall_score }}%
+        </div>
         {% endif %}
       </div>
     </div>
@@ -82,11 +89,13 @@
   <div class="col-md-6 col-lg-3">
     <div class="card p-4 h-100">
       <div class="d-flex justify-content-between align-items-center mb-2">
-        <span class="fw-bold text-dark"><i class="bi bi-robot text-purple me-1" style="color: #8b5cf6;"></i> Semantic AI</span>
+        <span class="fw-bold text-dark"><i class="bi bi-robot text-purple me-1" style="color: #8b5cf6;"></i> Semantic
+          AI</span>
         <span class="badge text-white" style="background-color: #8b5cf6;">{{ candidate.semantic_score }}%</span>
       </div>
       <div class="progress mb-3" style="height: 8px;">
-        <div class="progress-bar" role="progressbar" style="width: {{ candidate.semantic_score }}%; background-color: #8b5cf6;"></div>
+        <div class="progress-bar" role="progressbar"
+          style="width: {{ candidate.semantic_score }}%; background-color: #8b5cf6;"></div>
       </div>
       <p class="text-muted small mb-0">Weight: <strong>20%</strong>. Azure OpenAI / Neural vector space relevance.</p>
     </div>
@@ -136,30 +145,31 @@
         <i class="bi bi-check-all text-success me-1"></i> Matched Skills
       </h3>
       {% if candidate.matched_skills %}
-        <div class="d-flex flex-wrap gap-2 mb-4">
-          {% for skill in candidate.matched_skills.split(',') %}
-            <span class="badge-matched py-1.5 px-3">
-              <i class="bi bi-check-circle-fill"></i> {{ skill.strip() }}
-            </span>
-          {% endfor %}
-        </div>
+      <div class="d-flex flex-wrap gap-2 mb-4">
+        {% for skill in candidate.matched_skills.split(',') %}
+        <span class="badge-matched py-1.5 px-3">
+          <i class="bi bi-check-circle-fill"></i> {{ skill.strip() }}
+        </span>
+        {% endfor %}
+      </div>
       {% else %}
-        <p class="text-muted small mb-4">No required skills matched directly from the resume.</p>
+      <p class="text-muted small mb-4">No required skills matched directly from the resume.</p>
       {% endif %}
 
       <h3 class="h5 fw-bold text-dark mb-3 pt-3 border-top">
         <i class="bi bi-exclamation-triangle text-danger me-1"></i> Missing Required Skills
       </h3>
       {% if candidate.missing_skills %}
-        <div class="d-flex flex-wrap gap-2">
-          {% for skill in candidate.missing_skills.split(',') %}
-            <span class="badge-missing py-1.5 px-3">
-              <i class="bi bi-x-circle-fill"></i> {{ skill.strip() }}
-            </span>
-          {% endfor %}
-        </div>
+      <div class="d-flex flex-wrap gap-2">
+        {% for skill in candidate.missing_skills.split(',') %}
+        <span class="badge-missing py-1.5 px-3">
+          <i class="bi bi-x-circle-fill"></i> {{ skill.strip() }}
+        </span>
+        {% endfor %}
+      </div>
       {% else %}
-        <p class="text-success small fw-semibold"><i class="bi bi-check2-all"></i> All required skills were found in candidate resume!</p>
+      <p class="text-success small fw-semibold"><i class="bi bi-check2-all"></i> All required skills were found in
+        candidate resume!</p>
       {% endif %}
     </div>
   </div>
@@ -186,16 +196,18 @@
               <td class="text-muted">Resume Document</td>
               <td>
                 {% if candidate.resume_filename %}
-                  <a href="{{ url_for('view_resume', filename=candidate.resume_filename) }}" target="_blank" class="btn btn-sm btn-outline-danger py-0 px-2">
-                    <i class="bi bi-file-pdf"></i> View Original PDF
-                  </a>
-                  {% if candidate.resume_blob_url %}
-                    <a href="{{ candidate.resume_blob_url }}" target="_blank" class="badge bg-info-subtle text-info border border-info-subtle text-decoration-none py-1 px-2 ms-1">
-                      <i class="bi bi-cloud-check"></i> Azure Blob
-                    </a>
-                  {% endif %}
+                <a href="{{ url_for('view_resume', filename=candidate.resume_filename) }}" target="_blank"
+                  class="btn btn-sm btn-outline-danger py-0 px-2">
+                  <i class="bi bi-file-pdf"></i> View Original PDF
+                </a>
+                {% if candidate.resume_blob_url %}
+                <a href="{{ candidate.resume_blob_url }}" target="_blank"
+                  class="badge bg-info-subtle text-info border border-info-subtle text-decoration-none py-1 px-2 ms-1">
+                  <i class="bi bi-cloud-check"></i> Azure Blob
+                </a>
+                {% endif %}
                 {% else %}
-                  <span class="text-muted">N/A</span>
+                <span class="text-muted">N/A</span>
                 {% endif %}
               </td>
             </tr>
@@ -206,11 +218,11 @@
       <div class="fw-semibold text-dark small mb-2">All Detected Skills on Resume:</div>
       <div class="d-flex flex-wrap gap-1.5">
         {% if candidate.skills %}
-          {% for skill in candidate.skills.split(',') %}
-            <span class="badge-skill">{{ skill.strip() }}</span>
-          {% endfor %}
+        {% for skill in candidate.skills.split(',') %}
+        <span class="badge-skill">{{ skill.strip() }}</span>
+        {% endfor %}
         {% else %}
-          <span class="text-muted small">No specific technical skills extracted.</span>
+        <span class="text-muted small">No specific technical skills extracted.</span>
         {% endif %}
       </div>
     </div>
@@ -219,34 +231,133 @@
 
 <!-- Recruiter Action Decision Center -->
 <div class="card p-4 mb-4 bg-light border">
-  <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3">
+  <div
+    class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 mb-3">
+    <div>
+      <div class="d-flex align-items-center gap-2 mb-1">
+        <h3 class="h5 fw-bold text-dark mb-0">
+          <i class="bi bi-clipboard2-check text-primary me-1"></i> Recruiter Status Decision & Notification
+        </h3>
+        {% if smtp_configured %}
+        <span class="badge bg-success-subtle text-success border border-success-subtle small px-2.5 py-1">
+          <i class="bi bi-broadcast me-1"></i> Live SMTP Connected
+        </span>
+        {% else %}
+        <a href="{{ url_for('admin_email_settings') }}"
+          class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle small text-decoration-none px-2.5 py-1"
+          title="Click to configure live SMTP host">
+          <i class="bi bi-exclamation-triangle-fill me-1"></i> SMTP In Simulation Mode (Click to Configure)
+        </a>
+        {% endif %}
+      </div>
+      <p class="text-muted small mb-0">
+        Choose a decision below. An automated notification email will be dispatched to <strong>{{ candidate.email
+          }}</strong>.
+      </p>
+    </div>
+  </div>
+
+  <form method="post" action="{{ url_for('candidate_status', candidate_id=candidate.id) }}"
+    class="d-flex flex-wrap gap-2">
+    <button name="status" value="Shortlisted" class="btn btn-success d-flex align-items-center gap-1.5 shadow-sm"
+      title="Shortlist candidate and send congratulations email">
+      <i class="bi bi-check-circle-fill"></i> Shortlist & Send Email
+    </button>
+    <button name="status" value="Interview" class="btn btn-primary d-flex align-items-center gap-1.5"
+      title="Invite candidate for interview and send invitation email">
+      <i class="bi bi-calendar-event"></i> Schedule Interview & Notify
+    </button>
+    <button name="status" value="Under Review" class="btn btn-warning text-dark d-flex align-items-center gap-1.5"
+      title="Set to under review and update candidate">
+      <i class="bi bi-hourglass-split"></i> Under Review & Notify
+    </button>
+    <button name="status" value="Rejected" class="btn btn-danger d-flex align-items-center gap-1.5"
+      title="Reject candidate and send respectful status update email">
+      <i class="bi bi-x-circle"></i> Reject & Notify
+    </button>
+  </form>
+</div>
+
+<!-- Candidate Email Notification History Card -->
+<div class="card p-4 mb-4 border">
+  <div
+    class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 mb-3">
     <div>
       <h3 class="h5 fw-bold text-dark mb-1">
-        <i class="bi bi-clipboard2-check text-primary me-1"></i> Recruiter Status Decision
+        <i class="bi bi-envelope-paper text-info me-1"></i> Registered Email Delivery History
       </h3>
-      <p class="text-muted small mb-0">Update the candidate pipeline status to notify the hiring team and track progress.</p>
+      <p class="text-muted small mb-0">
+        Log of automated decision emails dispatched to candidate: <strong>{{ candidate.email }}</strong>
+      </p>
     </div>
 
-    <form method="post" action="{{ url_for('candidate_status', candidate_id=candidate.id) }}" class="d-flex flex-wrap gap-2">
-      <button name="status" value="Shortlisted" class="btn btn-success d-flex align-items-center gap-1.5">
-        <i class="bi bi-check2-circle"></i> Shortlist
-      </button>
-      <button name="status" value="Interview" class="btn btn-primary d-flex align-items-center gap-1.5">
-        <i class="bi bi-calendar-event"></i> Schedule Interview
-      </button>
-      <button name="status" value="Under Review" class="btn btn-warning text-dark d-flex align-items-center gap-1.5">
-        <i class="bi bi-hourglass-split"></i> Under Review
-      </button>
-      <button name="status" value="Rejected" class="btn btn-danger d-flex align-items-center gap-1.5">
-        <i class="bi bi-x-circle"></i> Reject
-      </button>
-    </form>
+    <div class="d-flex gap-2">
+      <form method="post" action="{{ url_for('send_candidate_decision_email', candidate_id=candidate.id) }}">
+        <button type="submit" class="btn btn-sm btn-outline-primary d-flex align-items-center gap-1.5"
+          title="Resend current status decision email to candidate's registered mail">
+          <i class="bi bi-send-fill"></i> Resend {{ candidate.status }} Email
+        </button>
+      </form>
+      <a href="{{ url_for('admin_email_settings') }}"
+        class="btn btn-sm btn-outline-secondary d-flex align-items-center gap-1">
+        <i class="bi bi-gear"></i> SMTP Settings
+      </a>
+    </div>
   </div>
+
+  {% if email_logs %}
+  <div class="table-responsive">
+    <table class="table table-sm table-hover align-middle mb-0 small">
+      <thead class="table-light text-muted text-uppercase">
+        <tr>
+          <th>Delivery Status</th>
+          <th>Recipient Mail</th>
+          <th>Subject</th>
+          <th>Timestamp</th>
+          <th>Transmission Details</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in email_logs %}
+        <tr>
+          <td>
+            {% if log.status == 'SENT' %}
+            <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">
+              <i class="bi bi-check-all"></i> SENT (Live SMTP)
+            </span>
+            {% elif log.status == 'LOGGED' %}
+            <span class="badge bg-info-subtle text-info border border-info-subtle px-2 py-1"
+              title="Recorded in system logs (Simulated mode)">
+              <i class="bi bi-journal-text"></i> LOGGED (Simulated)
+            </span>
+            {% else %}
+            <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1">
+              <i class="bi bi-exclamation-triangle-fill"></i> FAILED
+            </span>
+            {% endif %}
+          </td>
+          <td><span class="fw-semibold text-dark">{{ log.recipient_email }}</span></td>
+          <td>{{ log.subject }}</td>
+          <td class="text-muted">{{ log.sent_at }}</td>
+          <td class="text-muted text-truncate" style="max-width: 280px;" title="{{ log.details }}">{{ log.details }}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="bg-light p-3 rounded-3 text-center small text-muted">
+    No notification emails have been dispatched for this candidate record yet. Use the decision buttons above to update
+    status and send an automated email.
+  </div>
+  {% endif %}
 </div>
 
 <!-- Extracted Text Viewer -->
 <div class="card p-4 mb-4">
-  <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 mb-3">
+  <div
+    class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 mb-3">
     <div>
       <h3 class="h5 fw-bold text-dark mb-1">
         <i class="bi bi-file-text text-secondary me-1"></i> Raw Extracted Text from PDF
@@ -258,21 +369,26 @@
 
     <!-- Skill Highlighting Legend & Actions -->
     <div class="d-flex align-items-center gap-2 flex-wrap">
-      <span class="badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1.5 small" title="Skills that directly match this job's requirements">
+      <span class="badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1.5 small"
+        title="Skills that directly match this job's requirements">
         <i class="bi bi-check-circle-fill me-1"></i> Matched Job Skill
       </span>
-      <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2.5 py-1.5 small" title="Other technical skills extracted from this resume">
+      <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2.5 py-1.5 small"
+        title="Other technical skills extracted from this resume">
         <i class="bi bi-cpu-fill me-1"></i> Other Extracted Skill
       </span>
-      <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#rawTextCollapse">
+      <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse"
+        data-bs-target="#rawTextCollapse">
         <i class="bi bi-arrows-collapse"></i> Toggle View
       </button>
     </div>
   </div>
 
   <div class="collapse show" id="rawTextCollapse">
-    <div class="bg-light p-3 rounded-3 border font-monospace small" style="white-space: pre-wrap; max-height: 400px; overflow-y: auto; line-height: 1.8; color: #334155;">
-      {{ candidate.extracted_text | highlight_resume_skills(candidate.skills, candidate.matched_skills) or 'No raw text available.' }}
+    <div class="bg-light p-3 rounded-3 border font-monospace small"
+      style="white-space: pre-wrap; max-height: 400px; overflow-y: auto; line-height: 1.8; color: #334155;">
+      {{ candidate.extracted_text | highlight_resume_skills(candidate.skills, candidate.matched_skills) or 'No raw text
+      available.' }}
     </div>
   </div>
 </div>
@@ -282,7 +398,8 @@
   <a href="{{ url_for('job_detail', job_id=candidate.job_id) }}" class="btn btn-outline-secondary">
     <i class="bi bi-arrow-left me-1"></i> Back to Job Candidates
   </a>
-  <form method="post" action="{{ url_for('delete_candidate', candidate_id=candidate.id) }}" onsubmit="return confirm('Permanently delete this candidate?');">
+  <form method="post" action="{{ url_for('delete_candidate', candidate_id=candidate.id) }}"
+    onsubmit="return confirm('Permanently delete this candidate?');">
     <button type="submit" class="btn btn-outline-danger btn-sm">
       <i class="bi bi-trash me-1"></i> Delete Candidate Record
     </button>

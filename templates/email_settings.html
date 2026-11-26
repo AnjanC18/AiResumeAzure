@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+{% block title %}Email & SMTP Server Settings - Admin Portal{% endblock %}
+
+{% block content %}
+<!-- Breadcrumb -->
+<nav aria-label="breadcrumb" class="mb-3">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{{ url_for('index') }}" class="text-decoration-none">Dashboard</a></li>
+    <li class="breadcrumb-item active" aria-current="page">Email & SMTP Settings</li>
+  </ol>
+</nav>
+
+<!-- Page Header -->
+<div class="card p-4 p-md-5 mb-4 border-0 rounded-4 text-white shadow-sm" style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);">
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3">
+    <div>
+      <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-1.5 rounded-pill fw-semibold mb-2">
+        <i class="bi bi-envelope-gear-fill"></i> Notification Engine
+      </span>
+      <h1 class="h2 fw-bold mb-1 text-white">Recruiter Decision Email & SMTP Configuration</h1>
+      <p class="text-white-50 small mb-0">
+        Configure your outbound SMTP server to send live candidate status decision emails directly to applicants' inboxes.
+      </p>
+    </div>
+
+    <div>
+      {% if is_configured %}
+        <div class="badge bg-success bg-opacity-25 text-success border border-success px-3 py-2 rounded-3 fs-6 d-inline-flex align-items-center gap-2">
+          <i class="bi bi-broadcast"></i> Live SMTP Active
+        </div>
+      {% else %}
+        <div class="badge bg-warning bg-opacity-25 text-warning border border-warning px-3 py-2 rounded-3 fs-6 d-inline-flex align-items-center gap-2">
+          <i class="bi bi-journal-text"></i> Simulated / Logged Mode
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="row g-4 mb-5">
+  <!-- Left Column: SMTP Configuration Form -->
+  <div class="col-lg-7">
+    <div class="card p-4 p-md-5 rounded-4 shadow-sm border">
+      <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+          <h2 class="h5 fw-bold text-dark mb-1">SMTP Server Credentials</h2>
+          <span class="text-muted small">Update outbound relay settings (changes take effect immediately)</span>
+        </div>
+      </div>
+
+      <!-- Quick Preset Buttons -->
+      <div class="mb-4 p-3 bg-light rounded-3 border">
+        <div class="small fw-semibold text-dark mb-2"><i class="bi bi-magic me-1 text-primary"></i> Quick Presets:</div>
+        <div class="d-flex flex-wrap gap-2">
+          <button type="button" class="btn btn-sm btn-outline-secondary" onclick="applyPreset('smtp.gmail.com', 587, true)">
+            <i class="bi bi-google me-1"></i> Google / Gmail
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" onclick="applyPreset('smtp.office365.com', 587, true)">
+            <i class="bi bi-microsoft me-1"></i> Microsoft 365 / Outlook
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" onclick="applyPreset('smtp.sendgrid.net', 587, true, 'apikey')">
+            <i class="bi bi-send me-1"></i> SendGrid
+          </button>
+        </div>
+      </div>
+
+      <form method="post" action="{{ url_for('admin_email_settings') }}">
+        <!-- SMTP Server -->
+        <div class="mb-3">
+          <label class="form-label small fw-semibold text-dark">SMTP Server Host <span class="text-danger">*</span></label>
+          <div class="input-group">
+            <span class="input-group-text bg-light text-muted border-end-0"><i class="bi bi-hdd-network"></i></span>
+            <input type="text" id="smtp_server" name="smtp_server" class="form-control border-start-0" placeholder="e.g. smtp.gmail.com" value="{{ smtp_server or '' }}" required>
+          </div>
+        </div>
+
+        <div class="row g-3 mb-3">
+          <!-- SMTP Port -->
+          <div class="col-sm-6">
+            <label class="form-label small fw-semibold text-dark">SMTP Port <span class="text-danger">*</span></label>
+            <div class="input-group">
+              <span class="input-group-text bg-light text-muted border-end-0"><i class="bi bi-door-open"></i></span>
+              <input type="number" id="smtp_port" name="smtp_port" class="form-control border-start-0" placeholder="587" value="{{ smtp_port or 587 }}" required>
+            </div>
+            <div class="form-text small text-muted">Typically 587 (TLS) or 465 (SSL)</div>
+          </div>
+
+          <!-- TLS Toggle -->
+          <div class="col-sm-6 d-flex align-items-center pt-sm-4">
+            <div class="form-check form-switch mt-2">
+              <input class="form-check-input" type="checkbox" id="smtp_use_tls" name="smtp_use_tls" value="1" {% if smtp_use_tls %}checked{% endif %}>
+              <label class="form-check-label small fw-semibold text-dark" for="smtp_use_tls">Enable STARTTLS</label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Username / Sender Email -->
+        <div class="mb-3">
+          <label class="form-label small fw-semibold text-dark">SMTP Username / Account Email <span class="text-danger">*</span></label>
+          <div class="input-group">
+            <span class="input-group-text bg-light text-muted border-end-0"><i class="bi bi-person"></i></span>
+            <input type="text" id="smtp_username" name="smtp_username" class="form-control border-start-0" placeholder="e.g. yourname@gmail.com or anjancgowda4@gmail.com" value="{{ smtp_username or '' }}" required>
+          </div>
+        </div>
+
+        <!-- Password / App Password -->
+        <div class="mb-3">
+          <label class="form-label small fw-semibold text-dark">
+            SMTP Password / App Password <span class="text-danger">*</span>
+          </label>
+          <div class="input-group">
+            <span class="input-group-text bg-light text-muted border-end-0"><i class="bi bi-key-fill"></i></span>
+            <input type="password" id="smtp_password" name="smtp_password" class="form-control border-start-0" placeholder="Leave blank to keep existing password, or enter new password">
+          </div>
+          <div class="form-text small text-muted">
+            For Gmail: Use a 16-character <strong>Google App Password</strong> (not your regular account password).
+          </div>
+        </div>
+
+        <!-- Default Sender -->
+        <div class="mb-4">
+          <label class="form-label small fw-semibold text-dark">Default From Address / Sender Name</label>
+          <div class="input-group">
+            <span class="input-group-text bg-light text-muted border-end-0"><i class="bi bi-envelope-at"></i></span>
+            <input type="text" id="mail_sender" name="mail_sender" class="form-control border-start-0" placeholder="e.g. Talent Acquisition <yourname@gmail.com>" value="{{ mail_sender or '' }}">
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary w-100 py-2.5 d-flex align-items-center justify-content-center gap-2 shadow-sm">
+          <i class="bi bi-save"></i> Save Email Configuration
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Right Column: Live Testing & Instructions -->
+  <div class="col-lg-5">
+    <!-- Live Test Verification Card -->
+    <div class="card p-4 rounded-4 shadow-sm border mb-4">
+      <h3 class="h5 fw-bold text-dark mb-1">
+        <i class="bi bi-send-check text-success me-1"></i> Send Live Test Email
+      </h3>
+      <p class="text-muted small mb-3">
+        Verify that your SMTP server successfully transmits an actual email to your personal inbox right now.
+      </p>
+
+      <form method="post" action="{{ url_for('admin_email_test') }}">
+        <div class="mb-3">
+          <label class="form-label small fw-semibold text-dark">Test Recipient Address</label>
+          <div class="input-group">
+            <span class="input-group-text bg-light text-muted border-end-0"><i class="bi bi-envelope"></i></span>
+            <input type="email" name="recipient" class="form-control border-start-0" placeholder="e.g. anjancgowda4@gmail.com" required value="{{ smtp_username or 'anjancgowda4@gmail.com' }}">
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-outline-success w-100 py-2 d-flex align-items-center justify-content-center gap-2">
+          <i class="bi bi-lightning-charge-fill"></i> Test SMTP & Deliver Email
+        </button>
+      </form>
+    </div>
+
+    <!-- Helpful Setup Guide -->
+    <div class="card p-4 rounded-4 shadow-sm border bg-light">
+      <h4 class="h6 fw-bold text-dark mb-2">
+        <i class="bi bi-info-circle text-primary me-1"></i> How to setup Gmail SMTP:
+      </h4>
+      <ol class="small text-muted ps-3 mb-0" style="line-height: 1.7;">
+        <li>Go to your Google Account at <a href="https://myaccount.google.com/security" target="_blank" class="text-decoration-underline">myaccount.google.com/security</a>.</li>
+        <li>Enable <strong>2-Step Verification</strong> if not already enabled.</li>
+        <li>Search for <strong>"App Passwords"</strong> or visit <a href="https://myaccount.google.com/apppasswords" target="_blank" class="text-decoration-underline">myaccount.google.com/apppasswords</a>.</li>
+        <li>Create an App named <strong>"TalentAI Screener"</strong> and copy the 16-character code.</li>
+        <li>Paste the code into the <strong>SMTP Password</strong> field on the left and click Save.</li>
+      </ol>
+    </div>
+  </div>
+</div>
+
+<script>
+function applyPreset(server, port, tls, username) {
+  document.getElementById('smtp_server').value = server;
+  document.getElementById('smtp_port').value = port;
+  document.getElementById('smtp_use_tls').checked = tls;
+  if (username) {
+    document.getElementById('smtp_username').value = username;
+  }
+}
+</script>
+{% endblock %}

@@ -77,9 +77,12 @@ class DatabaseConnection:
         """Executes an INSERT statement and returns the newly generated primary key."""
         cur = self.conn.cursor()
         if self.is_azure_sql:
-            # Azure SQL: append SELECT SCOPE_IDENTITY() to get generated ID
-            cur.execute(query, params)
-            cur.execute("SELECT SCOPE_IDENTITY() AS id")
+            import re
+            if "output inserted." not in query.lower() and "values" in query.lower():
+                sql_query = re.sub(r'(?i)\bvalues\b', 'OUTPUT INSERTED.id VALUES', query, count=1)
+            else:
+                sql_query = query
+            cur.execute(sql_query, params)
             row = cur.fetchone()
             inserted_id = int(row[0]) if row and row[0] is not None else 0
         else:
@@ -127,6 +130,17 @@ def get_db() -> DatabaseConnection:
     if Config.use_azure_sql() and PYODBC_AVAILABLE:
         try:
             conn_str = Config.AZURE_SQL_CONNECTION_STRING
+            installed_drivers = pyodbc.drivers() if PYODBC_AVAILABLE else []
+            if conn_str and installed_drivers:
+                import re
+                m = re.search(r'Driver=\{?([^;}]+)\}?', conn_str, re.IGNORECASE)
+                if m:
+                    current_driver = m.group(1).strip()
+                    if current_driver not in installed_drivers:
+                        for candidate in ["ODBC Driver 18 for SQL Server", "ODBC Driver 17 for SQL Server", "SQL Server"]:
+                            if candidate in installed_drivers:
+                                conn_str = conn_str.replace(m.group(0), f"Driver={{{candidate}}}")
+                                break
             if not conn_str:
                 driver = Config.AZURE_SQL_DRIVER
                 if not driver.startswith("{"):
@@ -200,6 +214,27 @@ def init_sqlite(db: DatabaseConnection):
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY(job_id) REFERENCES jobs(id) ON DELETE CASCADE
     );
+
+    CREATE TABLE IF NOT EXISTS email_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        candidate_id INTEGER,
+        recipient_email TEXT NOT NULL,
+        candidate_name TEXT,
+        job_title TEXT,
+        subject TEXT,
+        status TEXT DEFAULT 'SENT',
+        details TEXT,
+        sent_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS applicants (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        email TEXT NOT NULL UNIQUE,
+        password_hash TEXT NOT NULL,
+        phone TEXT,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
     """)
     db.conn.commit()
 
@@ -214,6 +249,12 @@ def init_sqlite(db: DatabaseConnection):
         cur.execute("SELECT semantic_score FROM candidates LIMIT 1")
     except sqlite3.OperationalError:
         cur.execute("ALTER TABLE candidates ADD COLUMN semantic_score REAL DEFAULT 0")
+        db.conn.commit()
+
+    try:
+        cur.execute("SELECT applicant_id FROM candidates LIMIT 1")
+    except sqlite3.OperationalError:
+        cur.execute("ALTER TABLE candidates ADD COLUMN applicant_id INTEGER NULL")
         db.conn.commit()
 
 
@@ -258,6 +299,34 @@ def init_azure_sql(db: DatabaseConnection):
         created_at DATETIME2 DEFAULT CURRENT_TIMESTAMP,
         CONSTRAINT FK_candidates_jobs FOREIGN KEY(job_id) REFERENCES jobs(id) ON DELETE CASCADE
     );
+    """)
+
+    cur.execute("""
+    IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='email_logs' AND xtype='U')
+    CREATE TABLE email_logs (
+        id INT IDENTITY(1,1) PRIMARY KEY,
+        candidate_id INT,
+        recipient_email NVARCHAR(255) NOT NULL,
+        candidate_name NVARCHAR(255),
+        job_title NVARCHAR(255),
+        subject NVARCHAR(255),
+        status NVARCHAR(50) DEFAULT 'SENT',
+        details NVARCHAR(MAX),
+        sent_at DATETIME2 DEFAULT CURRENT_TIMESTAMP
+    );
+
+    IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='applicants' AND xtype='U')
+    CREATE TABLE applicants (
+        id INT IDENTITY(1,1) PRIMARY KEY,
+        name NVARCHAR(255) NOT NULL,
+        email NVARCHAR(255) NOT NULL UNIQUE,
+        password_hash NVARCHAR(255) NOT NULL,
+        phone NVARCHAR(50),
+        created_at DATETIME2 DEFAULT CURRENT_TIMESTAMP
+    );
+
+    IF NOT EXISTS (SELECT * FROM syscolumns WHERE id=OBJECT_ID('candidates') AND name='applicant_id')
+    ALTER TABLE candidates ADD applicant_id INT NULL;
     """)
     db.conn.commit()
     logger.info("Azure SQL tables verified/initialized.")

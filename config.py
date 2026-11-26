@@ -9,6 +9,7 @@ UPLOAD_DIR = os.path.join(BASE_DIR, "uploads")
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 class Config:
+    BASE_DIR = BASE_DIR
     # Flask settings
     SECRET_KEY = os.environ.get("SECRET_KEY", "dev-secret-change-me-12345")
     DEBUG = os.environ.get("FLASK_DEBUG", "True").lower() in ("true", "1", "t")
@@ -56,6 +57,18 @@ class Config:
     @classmethod
     def use_azure_openai(cls) -> bool:
         return bool(cls.AZURE_OPENAI_ENDPOINT and cls.AZURE_OPENAI_KEY)
+
+    # Admin Credentials
+    ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "admin").strip()
+    ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "Admin@123").strip()
+
+    # Email / SMTP Notification Settings
+    SMTP_SERVER = os.environ.get("SMTP_SERVER", "").strip()
+    SMTP_PORT = int(os.environ.get("SMTP_PORT", 587))
+    SMTP_USE_TLS = os.environ.get("SMTP_USE_TLS", "True").lower() in ("true", "1", "t")
+    SMTP_USERNAME = os.environ.get("SMTP_USERNAME", "").strip()
+    SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD", "").strip()
+    MAIL_DEFAULT_SENDER = os.environ.get("MAIL_DEFAULT_SENDER", "recruitment@airesume.com").strip()
 
     @classmethod
     def get_cloud_status(cls) -> dict:

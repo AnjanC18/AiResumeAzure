@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+{% block title %}My Applications & Status - {{ applicant.name }}{% endblock %}
+
+{% block content %}
+<!-- Applicant Greeting Header -->
+<div class="card p-4 p-md-5 mb-4 border-0 rounded-4 shadow-sm" style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); color: white;">
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3">
+    <div>
+      <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-1.5 rounded-pill fw-semibold mb-2">
+        <i class="bi bi-person-check-fill"></i> Applicant Portal
+      </span>
+      <h1 class="h2 fw-bold text-white mb-1">Welcome, {{ applicant.name }}</h1>
+      <p class="text-white-50 small mb-0">
+        Registered Email: <span class="text-info fw-semibold">{{ applicant.email }}</span>
+        {% if applicant.phone %} | Phone: <span class="text-light">{{ applicant.phone }}</span>{% endif %}
+      </p>
+    </div>
+
+    <div class="d-flex gap-2">
+      <a href="{{ url_for('applicant_jobs') }}" class="btn btn-outline-light btn-sm d-flex align-items-center gap-1.5 px-3 py-2 rounded-3">
+        <i class="bi bi-briefcase"></i> Browse Open Roles
+      </a>
+      <a href="{{ url_for('applicant_logout') }}" class="btn btn-sm btn-danger d-flex align-items-center gap-1 px-3 py-2 rounded-3">
+        <i class="bi bi-box-arrow-right"></i> Sign Out
+      </a>
+    </div>
+  </div>
+</div>
+
+<!-- Overview Stats Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-lg-3">
+    <div class="card p-3 rounded-4 shadow-sm border h-100">
+      <div class="d-flex justify-content-between align-items-center">
+        <div>
+          <div class="text-muted small fw-semibold">TOTAL APPLIED</div>
+          <div class="h3 fw-bold text-dark mb-0">{{ applications|length }}</div>
+        </div>
+        <div class="rounded-3 bg-primary bg-opacity-10 text-primary p-2 fs-4">
+          <i class="bi bi-send-check"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% set shortlisted_count = applications|selectattr('status', 'equalto', 'Shortlisted')|list|length %}
+  {% set under_review_count = applications|selectattr('status', 'equalto', 'Under Review')|list|length %}
+
+  <div class="col-sm-6 col-lg-3">
+    <div class="card p-3 rounded-4 shadow-sm border h-100">
+      <div class="d-flex justify-content-between align-items-center">
+        <div>
+          <div class="text-muted small fw-semibold">SHORTLISTED</div>
+          <div class="h3 fw-bold text-success mb-0">{{ shortlisted_count }}</div>
+        </div>
+        <div class="rounded-3 bg-success bg-opacity-10 text-success p-2 fs-4">
+          <i class="bi bi-trophy-fill"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-sm-6 col-lg-3">
+    <div class="card p-3 rounded-4 shadow-sm border h-100">
+      <div class="d-flex justify-content-between align-items-center">
+        <div>
+          <div class="text-muted small fw-semibold">UNDER REVIEW</div>
+          <div class="h3 fw-bold text-warning mb-0">{{ under_review_count }}</div>
+        </div>
+        <div class="rounded-3 bg-warning bg-opacity-10 text-warning p-2 fs-4">
+          <i class="bi bi-hourglass-split"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-sm-6 col-lg-3">
+    <div class="card p-3 rounded-4 shadow-sm border h-100">
+      <div class="d-flex justify-content-between align-items-center">
+        <div>
+          <div class="text-muted small fw-semibold">EMAIL NOTIFICATIONS</div>
+          <div class="h6 fw-bold text-info mb-0">Active & Verified</div>
+        </div>
+        <div class="rounded-3 bg-info bg-opacity-10 text-info p-2 fs-4">
+          <i class="bi bi-bell-fill"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Special Shortlist Banner if candidate has any Shortlisted applications -->
+{% for app_item in applications %}
+  {% if app_item.status == 'Shortlisted' %}
+    <div class="alert alert-success border-0 shadow-sm rounded-4 p-4 mb-4 d-flex align-items-start gap-3">
+      <div class="rounded-circle bg-success text-white p-2 fs-4 flex-shrink-0">
+        <i class="bi bi-check-lg"></i>
+      </div>
+      <div>
+        <h4 class="h5 fw-bold text-success mb-1">Congratulations! You have been Shortlisted for {{ app_item.job_title }}!</h4>
+        <p class="small text-dark mb-0">
+          Our talent acquisition team has evaluated your resume and selected your profile. A notification email has been dispatched to <strong>{{ applicant.email }}</strong>. Our HR coordinator will reach out shortly with interview instructions.
+        </p>
+      </div>
+    </div>
+  {% endif %}
+{% endfor %}
+
+<!-- Applications List Section -->
+<div class="card p-4 rounded-4 shadow-sm border mb-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+      <h2 class="h5 fw-bold text-dark mb-0">Your Submitted Applications</h2>
+      <span class="text-muted small">Live status updates from recruiter evaluation</span>
+    </div>
+  </div>
+
+  {% if applications %}
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light small text-muted text-uppercase">
+          <tr>
+            <th style="width: 30%;">Applied Role & Department</th>
+            <th>Application Ref</th>
+            <th>Submitted On</th>
+            <th>Current Status</th>
+            <th class="text-end">Resume File</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for app_item in applications %}
+            <tr>
+              <td>
+                <div class="fw-bold text-dark fs-6">{{ app_item.job_title }}</div>
+                <span class="badge bg-light text-secondary border small">{{ app_item.job_department }}</span>
+              </td>
+              <td>
+                <span class="font-monospace text-muted small">APP-2026-00{{ app_item.id }}</span>
+              </td>
+              <td class="text-muted small">
+                {{ app_item.created_at }}
+              </td>
+              <td>
+                {% if app_item.status == 'Shortlisted' %}
+                  <span class="badge bg-success py-1.5 px-3 rounded-pill fs-7 d-inline-flex align-items-center gap-1 shadow-sm">
+                    <i class="bi bi-check-circle-fill"></i> Shortlisted
+                  </span>
+                {% elif app_item.status == 'Interview' %}
+                  <span class="badge bg-primary py-1.5 px-3 rounded-pill fs-7 d-inline-flex align-items-center gap-1">
+                    <i class="bi bi-calendar-check"></i> Interview Scheduled
+                  </span>
+                {% elif app_item.status == 'Rejected' %}
+                  <span class="badge bg-danger py-1.5 px-3 rounded-pill fs-7 d-inline-flex align-items-center gap-1">
+                    <i class="bi bi-x-circle-fill"></i> Closed
+                  </span>
+                {% else %}
+                  <span class="badge bg-warning text-dark py-1.5 px-3 rounded-pill fs-7 d-inline-flex align-items-center gap-1">
+                    <i class="bi bi-hourglass-split"></i> Under Review
+                  </span>
+                {% endif %}
+              </td>
+              <td class="text-end">
+                {% if app_item.resume_blob_url %}
+                  <a href="{{ app_item.resume_blob_url }}" target="_blank" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1">
+                    <i class="bi bi-cloud-arrow-down"></i> View Cloud Resume
+                  </a>
+                {% elif app_item.resume_filename %}
+                  <a href="{{ url_for('view_resume', filename=app_item.resume_filename) }}" target="_blank" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1">
+                    <i class="bi bi-file-pdf"></i> View PDF
+                  </a>
+                {% else %}
+                  <span class="text-muted small">N/A</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="text-center py-5">
+      <div class="rounded-circle bg-light text-muted p-3 mx-auto mb-3" style="width: 64px; height: 64px; font-size: 2rem;">
+        <i class="bi bi-folder-x"></i>
+      </div>
+      <h3 class="h5 fw-bold text-dark">No Applications Found</h3>
+      <p class="text-muted small mb-3">You haven't applied to any positions yet with email <strong>{{ applicant.email }}</strong>.</p>
+      <a href="{{ url_for('applicant_jobs') }}" class="btn btn-primary px-4 py-2">
+        <i class="bi bi-briefcase me-1"></i> Browse Open Roles & Apply Now
+      </a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

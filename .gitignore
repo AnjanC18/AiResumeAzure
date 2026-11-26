@@ -20,6 +20,9 @@ uploads/*
 # Environment Variables & Secrets
 .env
 .env.local
+.azure_auth_token.json
+deploy_app.zip
+scratch/
 
 # IDE / OS
 .vscode/

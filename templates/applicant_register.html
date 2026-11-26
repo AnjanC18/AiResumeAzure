@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Applicant Registration - Create Account{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center my-5">
+  <div class="col-md-7 col-lg-5 col-xl-4">
+    <div class="card p-4 p-md-5 shadow-lg border-0 rounded-4">
+      <div class="text-center mb-4">
+        <div class="brand-logo-icon mx-auto mb-3" style="width: 52px; height: 52px; font-size: 1.6rem; background: linear-gradient(135deg, #10b981 0%, #0078d4 100%);">
+          <i class="bi bi-person-plus-fill"></i>
+        </div>
+        <h2 class="h4 fw-bold text-dark mb-1">Create Applicant Account</h2>
+        <p class="text-muted small mb-0">Register to submit applications and track your hiring status live</p>
+      </div>
+
+      <form method="post" action="{{ url_for('applicant_register', next=request.args.get('next')) }}">
+        <!-- Full Name -->
+        <div class="mb-3">
+          <label class="form-label small fw-semibold text-dark">Full Name <span class="text-danger">*</span></label>
+          <div class="input-group">
+            <span class="input-group-text bg-light text-muted border-end-0"><i class="bi bi-person"></i></span>
+            <input type="text" name="name" class="form-control border-start-0" placeholder="e.g. Priya Sharma" required autofocus value="{{ form_data.name if form_data else '' }}">
+          </div>
+        </div>
+
+        <!-- Registered Email -->
+        <div class="mb-3">
+          <label class="form-label small fw-semibold text-dark">Email Address <span class="text-danger">*</span></label>
+          <div class="input-group">
+            <span class="input-group-text bg-light text-muted border-end-0"><i class="bi bi-envelope"></i></span>
+            <input type="email" name="email" class="form-control border-start-0" placeholder="e.g. priya@example.com" required value="{{ form_data.email if form_data else '' }}">
+          </div>
+          <div class="form-text text-muted small">
+            Your application updates and shortlist notifications will be linked to this email.
+          </div>
+        </div>
+
+        <!-- Phone Number -->
+        <div class="mb-3">
+          <label class="form-label small fw-semibold text-dark">Phone Number</label>
+          <div class="input-group">
+            <span class="input-group-text bg-light text-muted border-end-0"><i class="bi bi-telephone"></i></span>
+            <input type="tel" name="phone" class="form-control border-start-0" placeholder="e.g. +91 9876543210" value="{{ form_data.phone if form_data else '' }}">
+          </div>
+        </div>
+
+        <!-- Password -->
+        <div class="mb-3">
+          <label class="form-label small fw-semibold text-dark">Password <span class="text-danger">*</span></label>
+          <div class="input-group">
+            <span class="input-group-text bg-light text-muted border-end-0"><i class="bi bi-lock"></i></span>
+            <input type="password" name="password" class="form-control border-start-0" placeholder="At least 6 characters" required minlength="6">
+          </div>
+        </div>
+
+        <!-- Confirm Password -->
+        <div class="mb-4">
+          <label class="form-label small fw-semibold text-dark">Confirm Password <span class="text-danger">*</span></label>
+          <div class="input-group">
+            <span class="input-group-text bg-light text-muted border-end-0"><i class="bi bi-lock-fill"></i></span>
+            <input type="password" name="confirm_password" class="form-control border-start-0" placeholder="Re-enter password" required minlength="6">
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary w-100 py-2.5 mb-3 d-flex align-items-center justify-content-center gap-2 shadow-sm">
+          <i class="bi bi-check2-circle"></i> Create Account & Sign In
+        </button>
+      </form>
+
+      <div class="text-center mt-3 pt-3 border-top">
+        <span class="text-muted small">Already have an account?</span><br>
+        <a href="{{ url_for('applicant_login', next=request.args.get('next')) }}" class="btn btn-link text-decoration-none fw-semibold small text-primary p-0 mt-1">
+          <i class="bi bi-box-arrow-in-right me-1"></i> Sign In to Applicant Account
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

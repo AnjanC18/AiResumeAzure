@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Application Submitted - Success{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center my-5">
+  <div class="col-md-8 col-lg-6">
+    <div class="card p-4 p-md-5 text-center shadow-lg border-0 rounded-4">
+      <!-- Success Icon -->
+      <div class="rounded-circle bg-success bg-opacity-10 text-success mx-auto mb-3 d-flex align-items-center justify-content-center" style="width: 72px; height: 72px; font-size: 2.4rem;">
+        <i class="bi bi-check-lg"></i>
+      </div>
+
+      <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-1 rounded-pill small fw-semibold mx-auto mb-2">
+        Application Received & Verified
+      </span>
+
+      <h1 class="h3 fw-bold text-dark mb-2">Thank you, {{ candidate.name }}!</h1>
+      <p class="text-muted small mb-4">
+        Your resume and application for <strong>{{ candidate.job_title }}</strong> have been successfully uploaded and processed by our cloud AI screening pipeline.
+      </p>
+
+      <!-- Application Details Card -->
+      <div class="card bg-light border p-3 rounded-3 text-start small mb-4">
+        <div class="d-flex justify-content-between py-1 border-bottom">
+          <span class="text-muted">Application Reference:</span>
+          <span class="fw-bold text-dark font-monospace">APP-2026-00{{ candidate.id }}</span>
+        </div>
+        <div class="d-flex justify-content-between py-1 border-bottom">
+          <span class="text-muted">Applied Position:</span>
+          <span class="fw-bold text-dark">{{ candidate.job_title }} ({{ candidate.job_department }})</span>
+        </div>
+        <div class="d-flex justify-content-between py-1 border-bottom">
+          <span class="text-muted">Registered Email:</span>
+          <span class="fw-bold text-primary">{{ candidate.email }}</span>
+        </div>
+        <div class="d-flex justify-content-between py-1">
+          <span class="text-muted">Application Status:</span>
+          <span class="badge bg-warning text-dark"><i class="bi bi-hourglass-split me-1"></i> Under Review</span>
+        </div>
+      </div>
+
+      <!-- Notification Notice Box -->
+      <div class="alert alert-info border-0 rounded-3 text-start d-flex align-items-start gap-2.5 p-3 mb-4">
+        <i class="bi bi-envelope-check-fill fs-4 text-info flex-shrink-0 mt-0.5"></i>
+        <div class="small">
+          <strong class="d-block mb-1 text-dark">Automated Email Notification Setup</strong>
+          Our hiring team reviews top-matching profiles. If your application is <strong>Shortlisted</strong>, you will automatically receive an official confirmation and interview invitation at <span class="fw-bold text-primary">{{ candidate.email }}</span>.
+        </div>
+      </div>
+
+      <div class="d-flex flex-column flex-sm-row justify-content-center gap-2">
+        {% if applicant_id %}
+          <a href="{{ url_for('applicant_dashboard') }}" class="btn btn-primary px-4 py-2 d-inline-flex align-items-center justify-content-center gap-2">
+            <i class="bi bi-clipboard-check"></i> View My Applications & Status
+          </a>
+        {% else %}
+          <a href="{{ url_for('applicant_register', email=candidate.email, name=candidate.name) }}" class="btn btn-primary px-4 py-2 d-inline-flex align-items-center justify-content-center gap-2">
+            <i class="bi bi-person-plus-fill"></i> Create Account to Track Status
+          </a>
+          <a href="{{ url_for('applicant_login', email=candidate.email) }}" class="btn btn-outline-secondary px-3 py-2 d-inline-flex align-items-center justify-content-center gap-1">
+            <i class="bi bi-box-arrow-in-right"></i> Sign In
+          </a>
+        {% endif %}
+        <a href="{{ url_for('applicant_jobs') }}" class="btn btn-outline-primary px-4 py-2 d-inline-flex align-items-center justify-content-center gap-2">
+          <i class="bi bi-briefcase"></i> Browse More Openings
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
